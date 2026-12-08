@@ -10,7 +10,7 @@ Express.js 5 + PostgreSQL (pg-promise) у Docker. API описане в `openapi
 ```bash
 git clone https://github.com/hlxwmw/lab6.git
 cd lab6
-cp .env.sample .env          # і змініть POSTGRES_PASSWORD у .env
+cp .env.sample .env          
 docker compose up --build
 ```
 
