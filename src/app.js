@@ -3,6 +3,7 @@ import { pingDb } from './db.js';
 import { docsRouter } from './docs.js';
 import { ApiError, errorHandler } from './errors.js';
 import { linksRouter } from './routes/links.js';
+import { redirectRouter } from './routes/redirect.js';
 
 export const app = express();
 
@@ -27,6 +28,9 @@ app.get('/health', async (req, res) => {
 
 // API керування посиланнями
 app.use('/api/links', linksRouter);
+
+// Перехід за коротким посиланням — обов'язково після всіх інших шляхів
+app.use('/', redirectRouter);
 
 // Невідомий шлях — та сама структура помилки, що й скрізь
 app.use((req, res, next) => {

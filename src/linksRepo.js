@@ -96,3 +96,11 @@ export async function remove(code) {
   const deleted = await db.result('DELETE FROM links WHERE code = $1', [code], (r) => r.rowCount);
   return deleted > 0;
 }
+
+// Атомарно збільшує лічильник і повертає адресу (null, якщо коду немає).
+// Один UPDATE замість SELECT + UPDATE: паралельні переходи не губляться
+export async function registerClick(code) {
+  const row = await db.oneOrNone(
+    'UPDATE links SET clicks = clicks + 1 WHERE code = $1 RETURNING url', [code]);
+  return row?.url ?? null;
+}

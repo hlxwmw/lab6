@@ -17,7 +17,9 @@ export const validationError = (message) =>
 const DB_DOWN_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ECONNRESET', '57P01', '57P03']);
 
 function isDbUnavailable(err) {
-  return DB_DOWN_CODES.has(err.code) || /timeout|terminat|Connection/i.test(err.message ?? '');
+  // pg не задає code для обриву з'єднання і таймауту підключення — лише текст
+  return DB_DOWN_CODES.has(err.code)
+    || /Connection terminated|timeout exceeded when trying to connect/i.test(err.message ?? '');
 }
 
 // Єдиний обробник помилок: усі відповіді з помилкою мають формат {error, message}
