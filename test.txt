@@ -1,0 +1,235 @@
+# test.txt — команди curl, згенеровані Swagger UI (http://localhost:8080/docs)
+# Запуск: cp .env.sample .env && docker compose up --build
+# Перед прогоном таблиця links порожня. Команди виконувались у наведеному порядку.
+
+# GET /health — сервер і база працюють -> 200   [отримано: 200]
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: */*'
+
+# POST /api/links — код генерує сервер -> 201 + Location   [отримано: 201]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://uk.wikipedia.org/wiki/Express.js"
+}'
+
+# POST /api/links — та сама адреса повторно, без alias -> 200 (повернуто наявне посилання)   [отримано: 200]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://uk.wikipedia.org/wiki/Express.js"
+}'
+
+# POST /api/links — власний alias -> 201 + Location   [отримано: 201]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://lnu.edu.ua",
+  "alias": "lnu-home"
+}'
+
+# POST /api/links — alias уже зайнятий -> 409   [отримано: 409]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://www.google.com",
+  "alias": "lnu-home"
+}'
+
+# POST /api/links — зарезервований alias "docs" -> 409   [отримано: 409]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://www.google.com",
+  "alias": "docs"
+}'
+
+# POST /api/links — передано не адресу -> 400   [отримано: 400]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "not a url"
+}'
+
+# POST /api/links — alias не відповідає формату -> 400   [отримано: 400]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://www.google.com",
+  "alias": "a b"
+}'
+
+# POST /api/links — поле clicks, яке формує лише сервер -> 400   [отримано: 400]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://www.google.com",
+  "clicks": 1000
+}'
+
+# POST /api/links — некоректний JSON -> 400   [отримано: 400]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{"url": "https://www.google.com",'
+
+# POST /api/links — тіло більше 10 КБ -> 413 (адресу скорочено: у Swagger UI вона мала 11 000 символів "a")   [отримано: 413]
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://example.com/<11000 символів "a">"
+}'
+
+# GET /api/links — перелік -> 200   [отримано: 200]
+curl -X 'GET' \
+  'http://localhost:8080/api/links?limit=20&offset=0' \
+  -H 'accept: */*'
+
+# GET /api/links?limit=1&offset=1 — друга сторінка по одному посиланню -> 200   [отримано: 200]
+curl -X 'GET' \
+  'http://localhost:8080/api/links?limit=1&offset=1' \
+  -H 'accept: */*'
+
+# GET /api/links/{code} — існуюче посилання -> 200   [отримано: 200]
+curl -X 'GET' \
+  'http://localhost:8080/api/links/lnu-home' \
+  -H 'accept: */*'
+
+# GET /api/links/{code} — неіснуюче посилання -> 404   [отримано: 404]
+curl -X 'GET' \
+  'http://localhost:8080/api/links/nope123' \
+  -H 'accept: */*'
+
+# PATCH /api/links/{code} — змінити адресу -> 200   [отримано: 200]
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/lnu-home' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://lnu.edu.ua/about/"
+}'
+
+# PATCH /api/links/{code} — схема ftp не дозволена -> 400   [отримано: 400]
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/lnu-home' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "ftp://lnu.edu.ua/file"
+}'
+
+# PATCH /api/links/{code} — неіснуюче посилання -> 404   [отримано: 404]
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/nope123' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://lnu.edu.ua/"
+}'
+
+# PATCH /api/links/{code} — тіло більше 10 КБ -> 413 (адресу скорочено)   [отримано: 413]
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/lnu-home' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://example.com/<11000 символів "a">"
+}'
+
+# GET /{code} — перехід -> 302 (у Swagger UI: "Failed to fetch", бо браузер іде на сторонній сайт; див. curl нижче)   [отримано: Failed to fetch]
+curl -X 'GET' \
+  'http://localhost:8080/lnu-home' \
+  -H 'accept: */*'
+
+# GET /{code} — неіснуючий код -> 404   [отримано: 404]
+curl -X 'GET' \
+  'http://localhost:8080/nope123' \
+  -H 'accept: */*'
+
+# GET /api/links/{code} — лічильник переходів після переходів -> 200   [отримано: 200]
+curl -X 'GET' \
+  'http://localhost:8080/api/links/lnu-home' \
+  -H 'accept: */*'
+
+# DELETE /api/links/{code} — видалити -> 204   [отримано: 204]
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/NnrH3XN' \
+  -H 'accept: */*'
+
+# DELETE /api/links/{code} — повторне видалення -> 404   [отримано: 404]
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/NnrH3XN' \
+  -H 'accept: */*'
+
+# GET /api/links — перелік після видалення -> 200   [отримано: 200]
+curl -X 'GET' \
+  'http://localhost:8080/api/links?limit=20&offset=0' \
+  -H 'accept: */*'
+
+# ---------- База даних зупинена: docker compose stop db ----------
+# GET /health — база зупинена -> 503   [отримано: 503]
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: */*'
+
+# GET /api/links — база зупинена -> 503 (відповідь default)   [отримано: 503]
+curl -X 'GET' \
+  'http://localhost:8080/api/links?limit=20&offset=0' \
+  -H 'accept: */*'
+
+# ---------- Перевірки, які Swagger UI виконати не може ----------
+# Swagger UI надсилає тіло лише з типами зі специфікації (application/json)
+# і перевіряє параметри за схемою ще до відправлення, тому ці коди отримано curl-ом.
+
+# GET /{code} — перенаправлення -> 302, заголовки Location і Cache-Control: no-store
+curl -i http://localhost:8080/lnu-home
+
+# лише код і адреса перенаправлення
+curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' http://localhost:8080/lnu-home
+
+# POST /api/links — тіло не JSON -> 415
+curl -i -X POST http://localhost:8080/api/links -H 'Content-Type: text/plain' -d 'https://lnu.edu.ua'
+
+# PATCH /api/links/{code} — тіло без Content-Type: application/json -> 415
+curl -i -X PATCH http://localhost:8080/api/links/lnu-home -d 'url=https://lnu.edu.ua'
+
+# GET /api/links — limit поза межами 1..100 -> 400
+curl -i 'http://localhost:8080/api/links?limit=0'
+
+# GET /api/links — limit не число -> 400
+curl -i 'http://localhost:8080/api/links?limit=abc'
+
+# ---------- Health check з базою і без неї ----------
+curl -i http://localhost:8080/health
+docker compose stop db
+curl -i http://localhost:8080/health
+docker compose start db
+
+# ---------- Збереження даних після перезапуску ----------
+curl -s http://localhost:8080/api/links
+docker compose down
+docker compose up -d
+curl -s http://localhost:8080/api/links
+
+# ---------- Перевірка специфікації ----------
+npx @redocly/cli lint openapi.yaml
