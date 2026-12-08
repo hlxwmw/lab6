@@ -7,8 +7,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-# Потім код
+# Потім код і специфікація (Swagger UI читає openapi.yaml під час запуску)
 COPY src ./src
+COPY openapi.yaml ./
 
 ENV NODE_ENV=production
 # Сервер не працює від root

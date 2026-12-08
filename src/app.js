@@ -1,10 +1,18 @@
 import express from 'express';
 import { pingDb } from './db.js';
+import { docsRouter } from './docs.js';
+import { ApiError, errorHandler } from './errors.js';
 
 export const app = express();
 
 // не розкриваємо, на якому фреймворку працює сервер
 app.disable('x-powered-by');
+
+// Порядок важливий: спершу службові шляхи й API, і лише в кінці
+// маршрут "/:code", який інакше перехопив би /docs чи /health
+
+// Інтерактивна документація, побудована з openapi.yaml
+app.use('/docs', docsRouter);
 
 // Перевірка стану сервера та з'єднання з базою
 app.get('/health', async (req, res) => {
@@ -15,3 +23,10 @@ app.get('/health', async (req, res) => {
     res.status(503).json({ status: 'error', database: 'down' });
   }
 });
+
+// Невідомий шлях — та сама структура помилки, що й скрізь
+app.use((req, res, next) => {
+  next(new ApiError(404, 'NOT_FOUND', `Шлях ${req.method} ${req.path} не існує`));
+});
+
+app.use(errorHandler);
