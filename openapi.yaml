@@ -1,0 +1,433 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: |
+    Сервіс скорочення посилань (лабораторна робота № 6).
+
+    * Керування посиланнями — ресурс `/api/links`.
+    * Перехід за коротким посиланням — `GET /{code}` поза префіксом `/api`,
+      щоб коротка адреса була якомога коротшою.
+    * Усі помилки повертаються в однаковому форматі `Error`.
+  contact:
+    name: Ангеліна Гаркуша
+  license:
+    name: ISC
+    url: https://opensource.org/license/isc-license-txt
+
+servers:
+  - url: /
+    description: Той самий сервер, що віддає цю документацію
+
+# Автентифікації немає: API навчальне й відкрите (явно вказано порожній список)
+security: []
+
+tags:
+  - name: links
+    description: Керування короткими посиланнями
+  - name: redirect
+    description: Перехід за коротким посиланням
+  - name: service
+    description: Службові операції
+
+paths:
+  /api/links:
+    post:
+      tags: [links]
+      operationId: createLink
+      summary: Створити коротке посилання
+      description: |
+        Без `alias` сервер генерує випадковий код із 7 символів.
+        Якщо для цієї ж адреси вже існує посилання і `alias` не передано,
+        повертається наявне посилання з кодом 200 (новий запис не створюється).
+        З `alias` завжди створюється нове посилання.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkCreate'
+            examples:
+              generated:
+                summary: Код генерує сервер
+                value:
+                  url: https://uk.wikipedia.org/wiki/Express.js
+              alias:
+                summary: Власний alias
+                value:
+                  url: https://lnu.edu.ua
+                  alias: lnu-home
+      responses:
+        '201':
+          description: Посилання створено
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '200':
+          description: Посилання на цю адресу вже існує — повернуто наявне
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Alias уже зайнятий або зарезервований сервером
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: ALIAS_TAKEN
+                message: Alias "lnu-home" уже зайнятий
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+    get:
+      tags: [links]
+      operationId: listLinks
+      summary: Перелік посилань
+      description: Посилання впорядковані від найновішого. Підтримується посторінкове отримання.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Скільки посилань повернути
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          description: Скільки посилань пропустити від початку
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Сторінка переліку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+
+    get:
+      tags: [links]
+      operationId: getLink
+      summary: Інформація про посилання
+      responses:
+        '200':
+          description: Посилання знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+    patch:
+      tags: [links]
+      operationId: updateLink
+      summary: Змінити оригінальну адресу
+      description: |
+        Змінюється лише `url`. Код, лічильник переходів і дата створення
+        залишаються без змін; `updatedAt` оновлюється сервером.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkUpdate'
+            example:
+              url: https://lnu.edu.ua/about/
+      responses:
+        '200':
+          description: Адресу змінено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+    delete:
+      tags: [links]
+      operationId: deleteLink
+      summary: Видалити посилання
+      responses:
+        '204':
+          description: Посилання видалено (тіла відповіді немає)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      tags: [redirect]
+      operationId: followLink
+      summary: Перейти за коротким посиланням
+      description: |
+        Повертає 302 із заголовком `Location` і збільшує лічильник переходів.
+        Тимчасове перенаправлення не кешується браузером, тому кожен перехід
+        доходить до сервера й підраховується.
+
+        Примітка: у Swagger UI браузер автоматично йде за перенаправленням на
+        сторонній сайт і блокує відповідь політикою CORS, тому код 302 зручніше
+        перевіряти командою curl або просто відкривши коротку адресу в браузері.
+      responses:
+        '302':
+          description: Перенаправлення на оригінальну адресу
+          headers:
+            Location:
+              description: Оригінальна адреса
+              schema:
+                type: string
+                format: uri
+              example: https://lnu.edu.ua/
+            Cache-Control:
+              description: Забороняє кешувати перенаправлення
+              schema:
+                type: string
+              example: no-store
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /health:
+    get:
+      tags: [service]
+      operationId: healthCheck
+      summary: Стан сервера та бази даних
+      responses:
+        '200':
+          description: Сервер працює, база доступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                database: up
+        '503':
+          description: Сервер працює, але база недоступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: error
+                database: down
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: Короткий код посилання (регістр має значення)
+      schema:
+        type: string
+        example: aB3xK9q
+
+  headers:
+    Location:
+      description: Адреса створеного ресурсу
+      schema:
+        type: string
+      example: /api/links/aB3xK9q
+
+  schemas:
+    LinkCreate:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          $ref: '#/components/schemas/TargetUrl'
+        alias:
+          type: string
+          description: |
+            Власний короткий код: 3–32 символи з латинських літер, цифр, `_` і `-`.
+            Слова `api`, `docs`, `health` (у будь-якому регістрі) зарезервовані.
+          pattern: '^[A-Za-z0-9_-]{3,32}$'
+          minLength: 3
+          maxLength: 32
+          example: lnu-home
+
+    LinkUpdate:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          $ref: '#/components/schemas/TargetUrl'
+
+    TargetUrl:
+      type: string
+      format: uri
+      maxLength: 2048
+      description: |
+        Абсолютна адреса зі схемою http або https, з доменним іменем,
+        без імені користувача й пароля, не на сам сервіс скорочення.
+      example: https://lnu.edu.ua
+
+    Link:
+      type: object
+      required: [code, shortUrl, url, clicks, createdAt, updatedAt]
+      properties:
+        code:
+          type: string
+          example: aB3xK9q
+        shortUrl:
+          type: string
+          format: uri
+          example: http://localhost:8080/aB3xK9q
+        url:
+          type: string
+          format: uri
+          example: https://lnu.edu.ua/
+        clicks:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 0
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-08T21:00:00.000Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-08T21:00:00.000Z'
+
+    LinkList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        total:
+          type: integer
+          description: Загальна кількість посилань
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        offset:
+          type: integer
+          example: 0
+
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          type: string
+          enum: [up, down]
+
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Машинний код помилки (не змінюється між версіями)
+          enum:
+            - VALIDATION_ERROR
+            - INVALID_JSON
+            - ALIAS_TAKEN
+            - NOT_FOUND
+            - PAYLOAD_TOO_LARGE
+            - UNSUPPORTED_MEDIA_TYPE
+            - DATABASE_UNAVAILABLE
+            - INTERNAL_ERROR
+        message:
+          type: string
+          description: Пояснення для людини
+
+  responses:
+    BadRequest:
+      description: Некоректні вхідні дані або тіло не є JSON-об'єктом
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: VALIDATION_ERROR
+            message: 'Поле "url" має бути абсолютною адресою http або https'
+    NotFound:
+      description: Посилання з таким кодом немає
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: NOT_FOUND
+            message: Посилання "aB3xK9q" не знайдено
+    PayloadTooLarge:
+      description: Тіло запиту більше за 10 КБ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: PAYLOAD_TOO_LARGE
+            message: Тіло запиту не може перевищувати 10 КБ
+    UnsupportedMediaType:
+      description: Тіло запиту передано не як application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: UNSUPPORTED_MEDIA_TYPE
+            message: Тіло запиту має бути у форматі application/json
+    UnexpectedError:
+      description: |
+        Непередбачена помилка: 503 — база даних недоступна,
+        500 — інша внутрішня помилка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: DATABASE_UNAVAILABLE
+            message: База даних тимчасово недоступна
