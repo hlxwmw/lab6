@@ -2,6 +2,7 @@ import express from 'express';
 import { pingDb } from './db.js';
 import { docsRouter } from './docs.js';
 import { ApiError, errorHandler } from './errors.js';
+import { linksRouter } from './routes/links.js';
 
 export const app = express();
 
@@ -23,6 +24,9 @@ app.get('/health', async (req, res) => {
     res.status(503).json({ status: 'error', database: 'down' });
   }
 });
+
+// API керування посиланнями
+app.use('/api/links', linksRouter);
 
 // Невідомий шлях — та сама структура помилки, що й скрізь
 app.use((req, res, next) => {
