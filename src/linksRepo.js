@@ -82,3 +82,17 @@ export async function list(limit, offset) {
     return { items: rows.map(toLink), total, limit, offset };
   });
 }
+
+// Змінює лише url; updated_at оновлюється, clicks і created_at — ні
+export async function updateUrl(code, url) {
+  const row = await db.oneOrNone(
+    `UPDATE links SET url = $2, updated_at = now() WHERE code = $1 RETURNING ${COLUMNS}`,
+    [code, url]);
+  return row && toLink(row);
+}
+
+// true, якщо рядок було видалено
+export async function remove(code) {
+  const deleted = await db.result('DELETE FROM links WHERE code = $1', [code], (r) => r.rowCount);
+  return deleted > 0;
+}

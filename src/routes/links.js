@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import * as repo from '../linksRepo.js';
 import { ApiError, notFound } from '../errors.js';
-import { isValidCode, parseCreateBody, parsePagination, requireJson } from '../validation.js';
+import { isValidCode, parseCreateBody, parsePagination, parseUpdateBody, requireJson } from '../validation.js';
 
 export const linksRouter = Router();
 
@@ -41,4 +41,21 @@ linksRouter.get('/:code', async (req, res) => {
   const link = isValidCode(code) ? await repo.findByCode(code) : null;
   if (!link) throw notFound(code);
   res.json(link);
+});
+
+// PATCH /api/links/:code — змінити оригінальну адресу
+linksRouter.patch('/:code', requireJson, async (req, res) => {
+  const { code } = req.params;
+  const { url } = parseUpdateBody(req.body);
+  const link = isValidCode(code) ? await repo.updateUrl(code, url) : null;
+  if (!link) throw notFound(code);
+  res.json(link);
+});
+
+// DELETE /api/links/:code — видалити посилання
+linksRouter.delete('/:code', async (req, res) => {
+  const { code } = req.params;
+  const deleted = isValidCode(code) && await repo.remove(code);
+  if (!deleted) throw notFound(code);
+  res.status(204).end();
 });
